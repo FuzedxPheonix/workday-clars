@@ -80,6 +80,7 @@ Every tagged version is listed under **Releases** on the right side of the repo 
 | `INT_EOI_File_Outbound.clar` | EOI outbound file integration — extracts pending EOI elections from Workday and writes a pipe-delimited flat file for carrier delivery | 2026 |
 | `INT_Studio_Payroll_PayGroup_Routing.clar` | Pay group lookup and SFTP file routing -- routes External Pay Group response to carrier-specific SFTP paths based on pay group value | 2026 |
 | `INT_Applicant_Stale_Followup.clar` | Moves stale candidates in closed/filled job reqs to closed them out | 2026 |
+| `INT_AI_Integration_Events_Audit.clar` | AI-powered integration event triage — pages Get_Integration_Events, masks and groups errors in XSLT, sends the digest to Claude for a prioritized fix list | 2026 |
 ---
 
 ## Aladtec Time-Off Integration (Starter Kit)
@@ -2212,10 +2213,207 @@ Start → AsyncMediation (load attributes into props)
 - Run in sandbox first — Move_Candidate triggers business process events and cannot be easily reversed
 - Assembly version: 2026.24 — WWS version: Recruiting v47.0
  
+---
+## AI-Powered Integration Event Triage Report
 
+### Overview
+This integration pulls failed and warning integration events from Workday for a date window, condenses them into a small set of distinct issues, and sends them to Claude AI for triage. Claude returns a prioritized report with a likely cause, suggested fix, owner, and confidence for each issue, plus a short summary and the top actions for the day.
 
+The goal is to replace the morning routine of opening every failed integration event one by one. Instead of reading 200 error messages, the integration team gets one report that says "these 5 problems caused today's failures, start here."
+
+The key design choice is that **raw integration events never go to Claude**. Events are paged, trimmed, masked for PII, and grouped by identical error pattern inside Studio first. Claude only sees the grouped issues, which keeps the payload small, cheap, and free of worker data.
+
+### What's Included
+- `Sent After` / `Sent Before` launch parameters to control the event window
+- `Get_Integration_Events` SOAP call via `Integrations` v47.0, filtered to Failed, Completed With Errors, and Completed With Warnings
+- Pagination loop — local-in / route with `cc:loop-strategy` on `page <= totalPages`, reading `Total_Pages` from `Response_Results` on each page
+- Per-page XSLT (`INTEventDigest.xsl`) that extracts only the fields needed from each event — integration name, status, times, record counts, and error/warning messages (Info messages skipped)
+- Aggregator collecting every page into a single `<root>` document stored in the `aggregate_file` variable
+- Normalize XSLT (`INTEventDigestNormalizexsl.xsl`) that:
+  - Masks PII in message text — emails, GUIDs/WIDs, quoted values, file names, dates, and long numbers (short codes like HTTP `504` or `409` are kept)
+  - Groups identical masked messages into Issues with event and occurrence counts and the list of affected integrations
+  - Summarizes the run — status counts, per-integration breakdown, and a completeness check (`events_received` vs Workday's `Total_Results`)
+- Claude input XSLT (`INTEventDigestClaudeInput.xsl`) that builds the user message as a pre-escaped JSON string — avoids the quote/newline breakage you get when dropping raw XML into a JSON template
+- POST to Anthropic `/v1/messages` with model, max tokens, API key, and API version from integration attributes
+- Strict XML response format enforced in the system prompt — one `<issue>` per issue ID so results can be joined back to the digest
+- JSON to XML conversion on the Claude response and extraction of the report text
+- Report stored as `ResponseAILog.html` and cloud log stored as `log.html`
+- Global error handler (CRITICAL) and a dedicated error path on the Claude call
+- INFO messages at aggregation, report generation, and completion
+
+### What's NOT Included (still needed for production)
+- **Report formatting** — Claude's `<triage>` XML is stored as-is under an `.html` name. Add an XSLT to turn it into a readable HTML report, or store it as `.xml`
+- **Email / Teams delivery** — the report lives on the integration event only. Add an email step for the integration team
+- **Joining Claude's answers back to the digest** — the `issue_id` on each Claude `<issue>` matches the digest Issue `id`, but no merge step is built yet
+- **Automatic window** — `Sent After` / `Sent Before` are required launch parameters. For a scheduled daily run, default them in the eval (e.g. last 24 hours) or read this integration's last successful run time
+- **History / trends** — no comparison to prior runs (new vs recurring issues, success rate over time)
+- **Missed-run detection** — integrations that were scheduled but never ran don't produce events, so they never show up here
+- **Log file retrieval** — `Log_File_Reference` is available on each event but not pulled. Detailed logs would need `Get_Event_Documents`
+- **Retry logic** on the Claude API call
+- **Name masking** — the masking catches IDs, emails, quoted values, and numbers, but a worker name written in plain text inside a message will not be masked. Review sample messages from your tenant before going live
+
+### ⚠️ Before First Run
+> Found while reviewing the assembly. Fix or confirm these before running in a tenant.
+
+**1. Status IDs are unconfirmed**
+`Failed`, `Completed_With_Errors`, and `Completed_With_Warnings` with type `Background_Process_Instance_Status_ID` have not been verified. A wrong ID returns an invalid reference error or no data. Run once with the status references removed, check `Background_Process_Instance_Status_Reference` in the response, and copy the real values into the Write step.
+
+**2. `totalPages` is stored as a string**
+`parts[0].xpath(...)` returns text, so the loop compares a number to a string. Parse it before the loop condition uses it:
+```
+tp = parts[0].xpath("string(//*[local-name()='Response_Results']/*[local-name()='Total_Pages'])");
+props['totalPages'] = (tp == null || tp == '') ? 0 : (int) Double.parseDouble(tp)
+```
+
+**3. `API_Version` attribute is typed as `date`**
+A date attribute may come back formatted with a timezone or a different pattern, which the API will reject. Change it to `text` and set it to `2026-10-21` (or `2023-06-01`).
+
+**4. `API_Key` attribute is typed as `text`**
+Change it to a password-type attribute so the key is masked in the tenant UI, matching the other AI kits in this repo.
+
+**5. Page size of 1000**
+Workday commonly caps `Count` at 999. Drop `pageSize` to 999 or lower. Smaller pages (50–100) are safer here because each event can carry many messages.
+
+**6. WWS version mismatch**
+The Write step sends `wd:version="v45.0"` but the `workday-out-soap` step is `v47.0`. Align them.
+
+**7. `.text` on a String in the cloud log**
+`props['ai.report']` is set from an xpath (a String), so `@{props['ai.report'].text}` in the cloud log message may fail. Use `@{props['ai.report']}`.
+
+### ⚠️ Key Assumptions
+> These assumptions must be validated before deploying to any environment.
+
+**1. The digest fits comfortably in Claude's context**
+Because events are grouped before sending, a day with thousands of failures usually reduces to tens of issues. The Claude input XSLT sends at most 25 issues (`max_issues` parameter), worst first.
+
+**2. Error messages are similar enough to group**
+Grouping depends on masking making the "same" error look identical. Messages that embed unmasked names or free text will create separate issues. Tune the masking patterns in the Normalize XSLT against your tenant's real messages.
+
+**3. Claude returns the XML format exactly**
+The system prompt forbids `<`, `>` and `&` inside element text so the response stays parseable. If Claude goes off-format, tighten the prompt with an example or lower `Max_Tokens` headroom.
+
+**4. Anthropic API key has sufficient quota**
+One Claude call per run. Ensure the key is active and has credits before scheduling.
+
+### Integration System Attributes
+| Attribute Map | Attribute | Type | Description |
+|---------------|-----------|------|-------------|
+| Anthropic_Config | `API_Key` | Password (change from Text) | Anthropic API key from console.anthropic.com |
+| Anthropic_Config | `Endpoint` | Text | Anthropic base URL — `https://api.anthropic.com/v1` |
+| Anthropic_Config | `Claude_Model` | Text | Model ID e.g. `claude-haiku-5-5` (cheap, plenty for triage) or `claude-sonnet-5-5` |
+| Anthropic_Config | `Max_Tokens` | Text | Max tokens for the response e.g. `4000` |
+| Anthropic_Config | `API_Version` | Text (change from Date) | `anthropic-version` header value e.g. `2026-10-21` |
+
+### Launch Parameters
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `Sent After` | datetime | Yes | Start of the integration event window |
+| `Sent Before` | datetime | Yes | End of the event window. Keep it fixed (e.g. the run start time) so pages don't shift mid-loop |
+
+### XSLT Files
+| File | Runs | Description |
+|------|------|-------------|
+| `INTEventDigest.xsl` | Once per WWS page | Extracts event fields and error/warning messages into `<Events>` with page totals |
+| `INTEventDigestNormalizexsl.xsl` | Once, after the aggregator | Masks PII, groups identical messages into Issues, builds the run summary (`<Digest>`) |
+| `INTEventDigestClaudeInput.xsl` | Once, after Normalize | Builds the Claude user message as an escaped JSON string, output to `claude_input` |
+
+All three are XSLT 2.0 and run in `xslt-plus`.
+
+### Data Sent to Claude
+Only the grouped digest is sent — no raw events, no worker data. Example user message:
+```
+Triage these Workday integration issues from the last run. Each issue groups identical
+error messages; IDs, emails, file names and dates were masked as <id>, <val>, <email>, <file>, <date> and #.
+
+RUN
+events received: 4 | Workday reported: 4 | complete: true
+
+STATUSES
+- Failed: 2
+- Completed With Errors: 1
+- Completed With Warnings: 1
+
+INTEGRATIONS
+- INT_Vendor_User_Sync | events: 1 | failed records: 3 | status: Completed With Errors
+- INT_Payroll_SFTP_Outbound | events: 1 | failed records: 0 | status: Failed
+
+ISSUES
+- issue_id: I1 | severity: Error | events: 2 | occurrences: 3 | integrations: INT_Vendor_User_Sync; INT_Benefits_834 | message: Invalid ID <val> for Worker_ID
+- issue_id: I2 | severity: Error | events: 1 | occurrences: 1 | integrations: INT_Payroll_SFTP_Outbound | message: SSH authentication failed for host sftp.vendor.com
+```
+
+### Claude Response Format
+```xml
+<triage>
+  <summary>2-3 sentences: overall health and what matters most today</summary>
+  <top_actions>
+    <action>Most important action first, one sentence</action>
+  </top_actions>
+  <issue>
+    <issue_id>I1</issue_id>
+    <priority>P1</priority>
+    <likely_cause>One or two sentences</likely_cause>
+    <suggested_fix>Concrete next steps in Workday or with the vendor</suggested_fix>
+    <owner>Integration team</owner>
+    <confidence>medium</confidence>
+  </issue>
+</triage>
+```
+
+| Field | Values |
+|-------|--------|
+| `priority` | `P1` data not reaching a vendor, auth/credential failures, repeated failures of the same system · `P2` partial failures with record-level errors · `P3` warnings and one-off noise |
+| `owner` | Integration team, Security admin, Vendor, Data steward, Business process owner, Unknown |
+| `confidence` | high, medium, low |
+
+### Output
+| File | Format | Destination |
+|------|--------|-------------|
+| `ResponseAILog.html` | Claude `<triage>` XML | Workday Document Repository |
+| `log.html` | HTML | Workday Document Repository — cloud log audit trail |
+
+### Flow Overview
+```
+Start (Sent After / Sent Before) → AsyncMediation (init props + Anthropic_Config attributes)
+     → GetINTEventsOut (local-out → GetEventIn local-in)
+          → Route loop while page <= totalPages:
+               → Write Get_Integration_Events_Request (Page / Count / window / statuses)
+               → Get_Integration_Events (Integrations v47.0)
+               → Copy response → Eval: page + 1, read Total_Pages
+               → XSLT INTEventDigest.xsl → <Events>
+               → Aggregator → <root> in aggregate_file variable
+          → PutIntegrationMessage: "Successfully Aggregated Data" (INFO)
+     → AnalyzeEventOut (local-out → AnalyzeIntIn local-in)
+          → Copy aggregate_file → XSLT Normalize → <Digest>
+          → XSLT ClaudeInput → claude_input variable
+          → Write Claude JSON payload → Set headers (x-api-key, anthropic-version, Content-Type)
+          → POST to Anthropic /v1/messages
+          → JSON to XML → Extract content/text → Cloud log
+          → Store ResponseAILog.html
+          → PutIntegrationMessage: "Successfully Generated Report" (INFO)
+     → Store log.html
+     → PutIntegrationMessage: "Get Int Events Completed Successfully" (INFO)
+
+global-error-handler → Note-Error → PutIntegrationMessage (CRITICAL)
+```
+
+### Error Handling
+| Scenario | Severity | Behaviour |
+|----------|----------|-----------|
+| Claude API POST fails | ERROR | `send-error` → cloud log with `context.errorMessage` |
+| Unexpected error | CRITICAL | Global handler, PutIntegrationMessage |
+| Data aggregated | INFO | "Successfully Aggregated Data" |
+| Report generated | INFO | "Successfully Generated Report" |
+| Integration complete | INFO | "Get Int Events Completed Successfully" |
+
+### 🔒 A Note on PII
+Integration event messages often contain worker IDs, emails, and sometimes names. This kit never sends raw events to Claude. Everything goes through the Normalize XSLT first, which masks identifiers and collapses repeated errors into patterns. Claude receives integration names, counts, timestamps, and masked message patterns only. Because plain-text names inside free-form messages can still slip through, review a sample of your tenant's real messages and extend the masking rules before production use.
+
+### 🤖 A Note on the Triage Pattern
+The reason this works well with AI is the grouping step, not the model. Two hundred failures from one bad credential look like noise to a human scanning events, but after masking and grouping they become one line: "SSH authentication failed — 200 events — 3 integrations." Claude's job is then small and well-defined: explain each grouped issue, rank it, and say who should fix it. Keep Claude's output strict and structured so it can be joined back to the digest and turned into a report or a ticket later.
 
 ---
+
 ## Contributing
 
 Have a Studio starter kit of your own? Feel free to open a PR. The goal is to build a library of clean, well-documented patterns for the Workday community.

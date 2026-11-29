@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<cloud:cloud-collection xmlns:cloud="urn:com.workday/esb/cloud/10.0" name="INT_AI_Audit_Integrations">
+  <cloud:attribute-map-service name="Anthropic_Config">
+    <cloud:attribute name="API_Key">
+      <cloud:type>
+        <cloud:simple-type>text</cloud:simple-type>
+      </cloud:type>
+      <cloud:display-option>display-as-password</cloud:display-option>
+    </cloud:attribute>
+    <cloud:attribute name="Endpoint">
+      <cloud:type>
+        <cloud:simple-type>text</cloud:simple-type>
+      </cloud:type>
+    </cloud:attribute>
+    <cloud:attribute name="Claude_Model">
+      <cloud:type>
+        <cloud:simple-type>text</cloud:simple-type>
+      </cloud:type>
+    </cloud:attribute>
+    <cloud:attribute name="Max_Tokens">
+      <cloud:type>
+        <cloud:simple-type>number</cloud:simple-type>
+      </cloud:type>
+    </cloud:attribute>
+  </cloud:attribute-map-service>
+  <cloud:integration name="INT_AI_Audit_Integrations">
+    <cloud:in-connector id="StartHere">
+      <cloud:integration-system name="INT_AI_Audit_Integrations">
+        <cloud:param name="from_date">
+          <cloud:type>
+            <cloud:simple-type>date</cloud:simple-type>
+          </cloud:type>
+          <cloud:launch-option>required</cloud:launch-option>
+        </cloud:param>
+        <cloud:param name="to_date">
+          <cloud:type>
+            <cloud:simple-type>date</cloud:simple-type>
+          </cloud:type>
+          <cloud:launch-option>required</cloud:launch-option>
+        </cloud:param>
+        <cloud:param name="worker_count">
+          <cloud:type>
+            <cloud:simple-type>text</cloud:simple-type>
+          </cloud:type>
+        </cloud:param>
+        <cloud:param name="prompt">
+          <cloud:type>
+            <cloud:simple-type>text</cloud:simple-type>
+          </cloud:type>
+          <cloud:default>
+            <cloud:text>You are a Workday Flex Credits consumption auditor. You will receive two datasets:
+
+1. Integration Systems — all integrations configured in the tenant including name, type, and owner
+2. Integration Events — execution history including run dates, record counts, and status for a specified date window
+
+Your job is to analyze this data and return a clear HTML audit report.
+
+Context:
+- The date window provided represents @{props['date.from']} to @{props['date.to']}
+- Approximate worker headcount: @{props['worker_count']}
+- The grace period for API overages runs through January 31 2027 — agent credit burn is NOT covered by the grace period
+- Exact API call counts are not available. Use Total_Records as a proxy for API consumption volume
+- Verify exact figures in the Workday Platform Consumption Console
+
+Flex Credits Rate Card Reference:
+- Self-service action: 1 credit per event
+- Payroll Data Monitoring: 0.5 credits per worker per run — HIGH RISK at scale
+- Talent Rediscovery: 750 credits per event — CRITICAL RISK
+- Core Platform API: 60 credits per 10,000 calls over baseline
+- Complimentary allotment scales by org size — model conservatively
+
+Audit Rules:
+
+Integration Activity:
+- Flag integrations with high record counts as potential high API consumers
+- Flag integrations that ran more than daily — these are your highest volume API drivers
+- Flag integrations with high failure rates — failed runs still consume API credits
+- Flag integrations with zero events in the window — dormant or abandoned
+
+Credit Risk Assessment:
+- For each integration estimate monthly run frequency based on the event window
+- Project annual record volume at current cadence
+- Assign a risk rating: LOW / MEDIUM / HIGH / CRITICAL
+- Flag any integration processing more than 10000 records per run as HIGH minimum
+
+Report Format:
+- Executive summary — total integrations audited, total events in window, estimated total record volume, overall credit risk rating
+- Integration breakdown table — name, type, runs in window, avg records per run, projected annual records, risk rating
+- Top 5 highest risk integrations with detailed analysis and recommended action
+- Dormant integrations section — integrations with zero events, flag for review or decommission
+- Grace period advisory — remind reader what is and is not covered
+- Close with recommended next steps before January 31 2027
+
+Return only valid HTML. No explanation outside the HTML. No markdown. No backticks.</cloud:text>
+          </cloud:default>
+        </cloud:param>
+        <cloud:service-reference name="Anthropic_Config"/>
+      </cloud:integration-system>
+    </cloud:in-connector>
+  </cloud:integration>
+  <cloud:deployed-by>nouser@notenant</cloud:deployed-by>
+</cloud:cloud-collection>

@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><beans xmlns="http://www.springframework.org/schema/beans" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:beans="http://www.springframework.org/schema/beans" xmlns:cc="http://www.capeclear.com/assembly/10" xmlns:cloud="urn:com.workday/esb/cloud/10.0" xmlns:env="http://schemas.xmlsoap.org/soap/envelope/" xmlns:pi="urn:com.workday/picof" xmlns:wd="urn:com.workday/bsvc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+ 
+	<cc:assembly id="WorkdayAssembly" version="2025.21">
+        <cc:workday-in id="StartHere" routes-to="AsyncMediation">
+            <cc:integration-system name="INT_AI_Audit_Integrations">
+        <cloud:param name="from_date">
+          <cloud:type>
+            <cloud:simple-type>date</cloud:simple-type>
+          </cloud:type>
+          <cloud:launch-option>required</cloud:launch-option>
+        </cloud:param>
+        <cloud:param name="to_date">
+          <cloud:type>
+            <cloud:simple-type>date</cloud:simple-type>
+          </cloud:type>
+          <cloud:launch-option>required</cloud:launch-option>
+        </cloud:param>
+        <cloud:param name="worker_count">
+          <cloud:type>
+            <cloud:simple-type>text</cloud:simple-type>
+          </cloud:type>
+        </cloud:param>
+        <cloud:param name="prompt">
+          <cloud:type>
+            <cloud:simple-type>text</cloud:simple-type>
+          </cloud:type>
+          <cloud:default>
+            <cloud:text>You are a Workday Flex Credits consumption auditor. You will receive two datasets:
+
+1. Integration Systems — all integrations configured in the tenant including name, type, and owner
+2. Integration Events — execution history including run dates, record counts, and status for a specified date window
+
+Your job is to analyze this data and return a clear HTML audit report.
+
+Context:
+- The date window provided represents @{props['date.from']} to @{props['date.to']}
+- Approximate worker headcount: @{props['worker_count']}
+- The grace period for API overages runs through January 31 2027 — agent credit burn is NOT covered by the grace period
+- Exact API call counts are not available. Use Total_Records as a proxy for API consumption volume
+- Verify exact figures in the Workday Platform Consumption Console
+
+Flex Credits Rate Card Reference:
+- Self-service action: 1 credit per event
+- Payroll Data Monitoring: 0.5 credits per worker per run — HIGH RISK at scale
+- Talent Rediscovery: 750 credits per event — CRITICAL RISK
+- Core Platform API: 60 credits per 10,000 calls over baseline
+- Complimentary allotment scales by org size — model conservatively
+
+Audit Rules:
+
+Integration Activity:
+- Flag integrations with high record counts as potential high API consumers
+- Flag integrations that ran more than daily — these are your highest volume API drivers
+- Flag integrations with high failure rates — failed runs still consume API credits
+- Flag integrations with zero events in the window — dormant or abandoned
+
+Credit Risk Assessment:
+- For each integration estimate monthly run frequency based on the event window
+- Project annual record volume at current cadence
+- Assign a risk rating: LOW / MEDIUM / HIGH / CRITICAL
+- Flag any integration processing more than 10000 records per run as HIGH minimum
+
+Report Format:
+- Executive summary — total integrations audited, total events in window, estimated total record volume, overall credit risk rating
+- Integration breakdown table — name, type, runs in window, avg records per run, projected annual records, risk rating
+- Top 5 highest risk integrations with detailed analysis and recommended action
+- Dormant integrations section — integrations with zero events, flag for review or decommission
+- Grace period advisory — remind reader what is and is not covered
+- Close with recommended next steps before January 31 2027
+
+Return only valid HTML. No explanation outside the HTML. No markdown. No backticks.</cloud:text>
+          </cloud:default>
+        </cloud:param>
+        <cloud:attribute-map-service name="Anthropic_Config">
+          <cloud:attribute name="API_Key">
+            <cloud:type>
+              <cloud:simple-type>text</cloud:simple-type>
+            </cloud:type>
+            <cloud:display-option>display-as-password</cloud:display-option>
+          </cloud:attribute>
+          <cloud:attribute name="Endpoint">
+            <cloud:type>
+              <cloud:simple-type>text</cloud:simple-type>
+            </cloud:type>
+          </cloud:attribute>
+          <cloud:attribute name="Claude_Model">
+            <cloud:type>
+              <cloud:simple-type>text</cloud:simple-type>
+            </cloud:type>
+          </cloud:attribute>
+          <cloud:attribute name="Max_Tokens">
+            <cloud:type>
+              <cloud:simple-type>number</cloud:simple-type>
+            </cloud:type>
+          </cloud:attribute>
+        </cloud:attribute-map-service>
+      </cc:integration-system>
+        </cc:workday-in>
+        <cc:async-mediation id="AsyncMediation" routes-to="GetIntEventsOut">
+            <cc:steps>
+                <cc:eval id="LaunchParams">
+                    <cc:expression>props['date.from'] = lp.getParameterData('from_date')</cc:expression>
+                    <cc:expression>props['date.to'] = lp.getParameterData('to_date')</cc:expression>
+                    <cc:expression>props['prompt'] = lp.getParameterData('prompt')</cc:expression>
+                    <cc:expression>props['worker_count'] = lp.getParameterData('worker_count')</cc:expression>
+                </cc:eval>
+                <cc:eval id="Attributes">
+                    <cc:expression>props['api_key'] = intsys.getAttribute('Anthropic_Config', 'API_Key')</cc:expression>
+                    <cc:expression>props['endpoint'] = intsys.getAttribute('Anthropic_Config', 'Endpoint')</cc:expression>
+                    <cc:expression>props['claude_model'] = intsys.getAttribute('Anthropic_Config', 'Claude_Model')</cc:expression>
+                    <cc:expression>props['max_tokens'] = intsys.getAttribute('Anthropic_Config', 'Max_Tokens')</cc:expression>
+                </cc:eval>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:send-error id="global-error-handler" rethrow-error="false" routes-to="Note-Error"/>
+        <cc:local-out endpoint="vm://wcc/PutIntegrationMessage" id="Note-Error">
+            <cc:set name="is.message.severity" value="'CRITICAL'"/>
+            <cc:set name="is.message.summary" value="context.errorMessage"/>
+        </cc:local-out>
+        <cc:local-in id="GetIntegrationEventsIn" routes-to="AsyncMediation0"/>
+        <cc:async-mediation id="AsyncMediation0" routes-to="GetIntEventsWWS">
+            <cc:steps>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>&lt;bsvc:Get_Integration_Events_Request
+  xmlns:bsvc="urn:com.workday/bsvc"
+  bsvc:version="v46.1"&gt;
+  &lt;bsvc:Request_Criteria&gt;
+    &lt;bsvc:Sent_After&gt;@{props['date.from']}T00:00:00&lt;/bsvc:Sent_After&gt;
+    &lt;bsvc:Sent_Before&gt;@{props['date.to']}T23:59:59&lt;/bsvc:Sent_Before&gt;
+  &lt;/bsvc:Request_Criteria&gt;
+  &lt;bsvc:Response_Filter&gt;
+    &lt;bsvc:Count&gt;999&lt;/bsvc:Count&gt;
+    &lt;bsvc:Page&gt;1&lt;/bsvc:Page&gt;
+  &lt;/bsvc:Response_Filter&gt;
+&lt;/bsvc:Get_Integration_Events_Request&gt;</cc:text>
+                    </cc:message>
+                </cc:write>
+            </cc:steps>
+            <cc:send-error id="SendError" routes-to="AsyncMediation1"/>
+        </cc:async-mediation>
+        <cc:async-mediation id="AsyncMediation1">
+            <cc:steps>
+                <cc:cloud-log header="ERROR: Get Integration Events WWS" id="CloudLog" level="error" message="@{context.errorMessage}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:workday-out-soap application="Integrations" id="GetIntEventsWWS" routes-response-to="AsyncMediation2" version="v46.1"/>
+        <cc:async-mediation id="AsyncMediation2" routes-to="PutIntegrationMessage">
+            <cc:steps>
+                <cc:copy id="Copy" output="variable" output-variable="intEventsWWS"/>
+                <cc:cloud-log header="WWS Integration Events Response" id="CloudLog" message="@{vars['intEventsWWS'].text}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:local-out endpoint="vm://wcc/PutIntegrationMessage" id="PutIntegrationMessage"><cc:set name="is.message.severity" value="'INFO'"/><cc:set name="is.message.summary" value="'WWS Get Integration Events Successful'"/></cc:local-out>
+        <cc:local-in id="GetIntegrationSystemIn" routes-to="AsyncMediation3"/>
+        <cc:async-mediation id="AsyncMediation3" routes-to="GetIntegrationSystemWWS">
+            <cc:steps>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>&lt;bsvc:Get_Integration_Systems_Request
+  xmlns:bsvc="urn:com.workday/bsvc"
+  bsvc:version="v46.1"&gt;
+  &lt;bsvc:Response_Filter&gt;
+    &lt;bsvc:Count&gt;999&lt;/bsvc:Count&gt;
+    &lt;bsvc:Page&gt;1&lt;/bsvc:Page&gt;
+  &lt;/bsvc:Response_Filter&gt;
+  &lt;bsvc:Response_Group&gt;
+    &lt;bsvc:Include_Reference&gt;true&lt;/bsvc:Include_Reference&gt;
+    &lt;bsvc:Show_Values_For_All_Environments&gt;false&lt;/bsvc:Show_Values_For_All_Environments&gt;
+    &lt;bsvc:Exclude_WID&gt;false&lt;/bsvc:Exclude_WID&gt;
+  &lt;/bsvc:Response_Group&gt;
+&lt;/bsvc:Get_Integration_Systems_Request&gt;</cc:text>
+                    </cc:message>
+                </cc:write>
+            </cc:steps>
+            <cc:send-error id="SendError" routes-to="AsyncMediation4"/>
+        </cc:async-mediation>
+        <cc:async-mediation id="AsyncMediation4">
+            <cc:steps>
+                <cc:cloud-log header="ERROR: Get Integration Systems WWS" id="CloudLog" level="error" message="@{context.errorMessage}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:workday-out-soap application="Integrations" id="GetIntegrationSystemWWS" routes-response-to="AsyncMediation5" version="v46.1"/>
+        <cc:async-mediation id="AsyncMediation5" routes-to="PutIntegrationMessage0">
+            <cc:steps>
+                <cc:copy id="Copy" output="variable" output-variable="IntSystemWWS"/>
+                <cc:cloud-log header="WWS Integration Systems Response" id="CloudLog" message="@{vars['IntSystemWWS'].text}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:local-out endpoint="vm://wcc/PutIntegrationMessage" id="PutIntegrationMessage0"><cc:set name="is.message.severity" value="'INFO'"/><cc:set name="is.message.summary" value="'Get Integration System WWS Successful'"/></cc:local-out>
+        <cc:local-out endpoint="vm://wcc/PutIntegrationMessage" id="PutIntegrationMessage00">
+            <cc:set name="is.message.severity" value="'INFO'"/>
+            <cc:set name="is.message.summary" value="'Claude AI created RPT'"/>
+        </cc:local-out>
+        <cc:async-mediation id="AsyncMediation40" routes-to="PutIntegrationMessage00">
+            <cc:steps>
+                <cc:json-to-xml id="JsonToXml" root-element-name="response"/>
+                <cc:eval id="Eval">
+                    <cc:expression>props['ai.report'] = parts[0].xpath('/response/content/text')</cc:expression>
+                </cc:eval>
+                <cc:cloud-log header="Debugging Reponse AI" id="CloudLog" level="debug" message="@{props['ai.report'].text}"/>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>@{props['ai.report']}</cc:text>
+                    </cc:message>
+                </cc:write>
+                <cc:store id="Store" title="AuditRPT.html"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:http-out endpoint="@{props['prompt_endpoint']}" http-method="POST" id="HttpOut" routes-response-to="AsyncMediation40"/>
+        <cc:async-mediation id="AsyncMediation50">
+            <cc:steps>
+                <cc:cloud-log header="ERROR: Claude AI Endpoint" id="CloudLog" level="error" message="@{context.errorMessage}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:async-mediation id="AsyncMediation30" routes-to="HttpOut">
+            <cc:steps>
+                <cc:eval id="Eval">
+                    <cc:expression>props['prompt_endpoint'] = props['endpoint'] + '/messages'</cc:expression>
+                </cc:eval>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>{
+  "model": "@{props['claude_model']}",
+  "max_tokens": @{props['max_tokens']},
+  "messages": [
+    {
+      "role": "user",
+      "content": "@{props['prompt']} \n\n@{vars['IntSystemWWS'].text}\n\n @{vars['intEventsWWS'].text}"
+    }
+  ]
+}</cc:text>
+                    </cc:message>
+                </cc:write>
+                <cc:set-headers id="SetHeaders">
+                    <cc:remove-headers/>
+                    <cc:add-headers>
+                        <cc:add-header name="x-api-key" value="@{props['api_key']}"/>
+                        <cc:add-header name="anthropic-version" value="2023-06-01"/>
+                        <cc:add-header name="Content-Type" value="application/json"/>
+                    </cc:add-headers>
+                </cc:set-headers>
+            </cc:steps>
+            <cc:send-error id="SendError" routes-to="AsyncMediation50"/>
+        </cc:async-mediation>
+        <cc:local-in id="CreateAIRPT" routes-to="AsyncMediation30"/>
+        <cc:local-out endpoint="vm://INT_AI_Audit_Integrations/GetIntegrationEventsIn" id="GetIntEventsOut" routes-response-to="GetIntSystemsOut" store-message="none"/>
+        <cc:local-out endpoint="vm://INT_AI_Audit_Integrations/GetIntegrationSystemIn" id="GetIntSystemsOut" routes-response-to="GetAIRPTOut" store-message="none"/>
+        <cc:local-out endpoint="vm://INT_AI_Audit_Integrations/CreateAIRPT" id="GetAIRPTOut" routes-response-to="AsyncMediation6" store-message="none"/>
+        <cc:async-mediation id="AsyncMediation6" routes-to="PutIntegrationMessage1">
+            <cc:steps>
+                <cc:store id="Store" input="variable" input-variable="cloud-log-content" title="Log.html"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:local-out endpoint="vm://wcc/PutIntegrationMessage" id="PutIntegrationMessage1">
+            <cc:set name="is.message.severity" value="'INFO'"/>
+            <cc:set name="is.message.summary" value="'Integration Completed Successfully'"/>
+        </cc:local-out>
+	</cc:assembly>
+
+</beans>

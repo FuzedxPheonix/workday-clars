@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wdnm:Diagram xmlns:wdnm="http://workday.com/studio/editors/notation">
+  <element href="assembly.xml#WorkdayAssembly"/>
+  <visualProperties x="164" y="201">
+    <element href="assembly.xml#StartHere"/>
+  </visualProperties>
+  <visualProperties x="264" y="239">
+    <element href="assembly.xml#AsyncMediation"/>
+  </visualProperties>
+  <visualProperties x="119" y="135">
+    <element href="assembly.xml#//@beans/@mixed.1/@mixed.5"/>
+  </visualProperties>
+  <visualProperties x="424" y="135">
+    <element href="assembly.xml#Note-Error"/>
+  </visualProperties>
+  <visualProperties x="145" y="469">
+    <element href="assembly.xml#GetIntegrationEventsIn"/>
+  </visualProperties>
+  <visualProperties x="179" y="511">
+    <element href="assembly.xml#AsyncMediation0"/>
+  </visualProperties>
+  <visualProperties x="259" y="655">
+    <element href="assembly.xml#AsyncMediation1"/>
+  </visualProperties>
+  <visualProperties x="406" y="601">
+    <element href="assembly.xml#GetIntEventsWWS"/>
+  </visualProperties>
+  <visualProperties x="560" y="591">
+    <element href="assembly.xml#AsyncMediation2"/>
+  </visualProperties>
+  <visualProperties x="710" y="605">
+    <element href="assembly.xml#PutIntegrationMessage"/>
+  </visualProperties>
+  <visualProperties x="86" y="853">
+    <element href="assembly.xml#GetIntegrationSystemIn"/>
+  </visualProperties>
+  <visualProperties x="289" y="923">
+    <element href="assembly.xml#AsyncMediation3"/>
+  </visualProperties>
+  <visualProperties x="309" y="1017">
+    <element href="assembly.xml#AsyncMediation4"/>
+  </visualProperties>
+  <visualProperties x="403" y="1051">
+    <element href="assembly.xml#GetIntegrationSystemWWS"/>
+  </visualProperties>
+  <visualProperties x="558" y="1041">
+    <element href="assembly.xml#AsyncMediation5"/>
+  </visualProperties>
+  <visualProperties x="761" y="974">
+    <element href="assembly.xml#PutIntegrationMessage0"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#CreateAIRPT"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#AsyncMediation30"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#AsyncMediation50"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#HttpOut"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#AsyncMediation40"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#PutIntegrationMessage00"/>
+  </visualProperties>
+  <visualProperties x="355" y="311">
+    <element href="assembly.xml#GetIntEventsOut"/>
+  </visualProperties>
+  <visualProperties x="445" y="326">
+    <element href="assembly.xml#GetIntSystemsOut"/>
+  </visualProperties>
+  <visualProperties x="652" y="368">
+    <element href="assembly.xml#GetAIRPTOut"/>
+  </visualProperties>
+  <visualProperties x="768" y="355">
+    <element href="assembly.xml#AsyncMediation6"/>
+  </visualProperties>
+  <visualProperties x="963" y="304">
+    <element href="assembly.xml#PutIntegrationMessage1"/>
+  </visualProperties>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.7027027027027027" targetAnchorX="0.44339622641509435" targetAnchorY="0.20652173913043478">
+    <source href="assembly.xml#StartHere"/>
+    <target href="assembly.xml#AsyncMediation"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.9669421487603306" sourceAnchorY="0.43243243243243246" targetAnchorX="0.06060606060606061" targetAnchorY="0.3783783783783784">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.5"/>
+    <target href="assembly.xml#Note-Error"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.4864864864864865" targetAnchorX="0.17117117117117117" targetAnchorY="0.1956521739130435">
+    <source href="assembly.xml#GetIntegrationEventsIn"/>
+    <target href="assembly.xml#AsyncMediation0"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.8461538461538461" sourceAnchorY="1.0" targetAnchorX="0.7747747747747747" targetAnchorY="0.021739130434782608">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.11/@mixed.3"/>
+    <target href="assembly.xml#AsyncMediation1"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.2682926829268293" targetAnchorX="0.3984375" targetAnchorY="0.6756756756756757">
+    <source href="assembly.xml#AsyncMediation0"/>
+    <target href="assembly.xml#GetIntEventsWWS"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.734375" sourceAnchorY="1.0" targetAnchorX="0.11711711711711711" targetAnchorY="0.32608695652173914">
+    <source href="assembly.xml#GetIntEventsWWS"/>
+    <target href="assembly.xml#AsyncMediation2"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.2826086956521739" targetAnchorX="0.09333333333333334" targetAnchorY="0.6486486486486487">
+    <source href="assembly.xml#AsyncMediation2"/>
+    <target href="assembly.xml#PutIntegrationMessage"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.8223684210526315" sourceAnchorY="1.0" targetAnchorX="0.35135135135135137" targetAnchorY="0.29347826086956524">
+    <source href="assembly.xml#GetIntegrationSystemIn"/>
+    <target href="assembly.xml#AsyncMediation3"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.7596153846153846" sourceAnchorY="1.0" targetAnchorX="0.7207207207207207" targetAnchorY="0.10869565217391304">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.23/@mixed.3"/>
+    <target href="assembly.xml#AsyncMediation4"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.24390243902439024" targetAnchorX="0.328125" targetAnchorY="0.7837837837837838">
+    <source href="assembly.xml#AsyncMediation3"/>
+    <target href="assembly.xml#GetIntegrationSystemWWS"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.75" sourceAnchorY="1.0" targetAnchorX="0.36036036036036034" targetAnchorY="0.31521739130434784">
+    <source href="assembly.xml#GetIntegrationSystemWWS"/>
+    <target href="assembly.xml#AsyncMediation5"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.30434782608695654" targetAnchorX="0.14838709677419354" targetAnchorY="0.6486486486486487">
+    <source href="assembly.xml#AsyncMediation5"/>
+    <target href="assembly.xml#PutIntegrationMessage0"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.9428571428571428" sourceAnchorY="1.0" targetAnchorX="0.16216216216216217" targetAnchorY="0.33695652173913043">
+    <source href="assembly.xml#CreateAIRPT"/>
+    <target href="assembly.xml#AsyncMediation30"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.33695652173913043" targetAnchorX="0.20224719101123595" targetAnchorY="0.6756756756756757">
+    <source href="assembly.xml#AsyncMediation30"/>
+    <target href="assembly.xml#HttpOut"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.903954802259887" sourceAnchorY="1.0" targetAnchorX="0.43243243243243246" targetAnchorY="0.08695652173913043">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.41/@mixed.3"/>
+    <target href="assembly.xml#AsyncMediation50"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.8202247191011236" sourceAnchorY="1.0" targetAnchorX="0.3153153153153153" targetAnchorY="0.42391304347826086">
+    <source href="assembly.xml#HttpOut"/>
+    <target href="assembly.xml#AsyncMediation40"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.41304347826086957" targetAnchorX="0.14193548387096774" targetAnchorY="0.7027027027027027">
+    <source href="assembly.xml#AsyncMediation40"/>
+    <target href="assembly.xml#PutIntegrationMessage00"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.40217391304347827" targetAnchorX="0.36666666666666664" targetAnchorY="0.5675675675675675">
+    <source href="assembly.xml#AsyncMediation"/>
+    <target href="assembly.xml#GetIntEventsOut"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.6129032258064516" sourceAnchorY="1.0" targetAnchorX="0.4" targetAnchorY="0.4594594594594595">
+    <source href="assembly.xml#GetIntEventsOut"/>
+    <target href="assembly.xml#GetIntSystemsOut"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.7709923664122137" sourceAnchorY="1.0" targetAnchorX="0.25" targetAnchorY="0.3783783783783784">
+    <source href="assembly.xml#GetIntSystemsOut"/>
+    <target href="assembly.xml#GetAIRPTOut"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.5398230088495575" sourceAnchorY="1.0" targetAnchorX="0.3063063063063063" targetAnchorY="0.4673913043478261">
+    <source href="assembly.xml#GetAIRPTOut"/>
+    <target href="assembly.xml#AsyncMediation6"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.2826086956521739" targetAnchorX="0.14838709677419354" targetAnchorY="0.7027027027027027">
+    <source href="assembly.xml#AsyncMediation6"/>
+    <target href="assembly.xml#PutIntegrationMessage1"/>
+  </connections>
+  <swimlanes x="58" y="233" name="Main">
+    <elements href="assembly.xml#StartHere"/>
+    <elements href="assembly.xml#AsyncMediation"/>
+    <elements href="assembly.xml#GetIntEventsOut"/>
+    <elements href="assembly.xml#GetIntSystemsOut"/>
+    <elements href="assembly.xml#GetAIRPTOut"/>
+    <elements href="assembly.xml#AsyncMediation6"/>
+    <elements href="assembly.xml#PutIntegrationMessage1"/>
+  </swimlanes>
+  <swimlanes x="58" y="62" name="Global Error">
+    <elements href="assembly.xml#//@beans/@mixed.1/@mixed.5"/>
+    <elements href="assembly.xml#Note-Error"/>
+  </swimlanes>
+  <swimlanes x="58" y="445" name="Get Integration Events">
+    <elements href="assembly.xml#GetIntegrationEventsIn"/>
+    <elements href="#//@swimlanes.3"/>
+    <elements href="assembly.xml#GetIntEventsWWS"/>
+    <elements href="assembly.xml#AsyncMediation2"/>
+    <elements href="assembly.xml#PutIntegrationMessage"/>
+  </swimlanes>
+  <swimlanes x="195" y="530" name="Swimlane" orientation="VERTICAL">
+    <elements href="assembly.xml#AsyncMediation0"/>
+    <elements href="assembly.xml#AsyncMediation1"/>
+  </swimlanes>
+  <swimlanes x="58" y="842" name="Get Integration Systems">
+    <elements href="assembly.xml#GetIntegrationSystemIn"/>
+    <elements href="#//@swimlanes.5"/>
+    <elements href="assembly.xml#GetIntegrationSystemWWS"/>
+    <elements href="assembly.xml#AsyncMediation5"/>
+    <elements href="assembly.xml#PutIntegrationMessage0"/>
+  </swimlanes>
+  <swimlanes x="218" y="922" name="Swimlane" orientation="VERTICAL">
+    <elements href="assembly.xml#AsyncMediation3"/>
+    <elements href="assembly.xml#AsyncMediation4"/>
+  </swimlanes>
+  <swimlanes name="Claude AI Endpoint" orientation="VERTICAL">
+    <elements href="assembly.xml#AsyncMediation30"/>
+    <elements href="assembly.xml#AsyncMediation50"/>
+  </swimlanes>
+  <swimlanes x="58" y="1212" name="Claude AI Model Create Onboarding RPT">
+    <elements href="assembly.xml#CreateAIRPT"/>
+    <elements href="#//@swimlanes.6"/>
+    <elements href="assembly.xml#HttpOut"/>
+    <elements href="assembly.xml#AsyncMediation40"/>
+    <elements href="assembly.xml#PutIntegrationMessage00"/>
+  </swimlanes>
+</wdnm:Diagram>
