@@ -81,6 +81,7 @@ Every tagged version is listed under **Releases** on the right side of the repo 
 | `INT_Studio_Payroll_PayGroup_Routing.clar` | Pay group lookup and SFTP file routing -- routes External Pay Group response to carrier-specific SFTP paths based on pay group value | 2026 |
 | `INT_Applicant_Stale_Followup.clar` | Moves stale candidates in closed/filled job reqs to closed them out | 2026 |
 | `INT_AI_Integration_Events_Audit.clar` | AI-powered integration event triage — pages Get_Integration_Events, masks and groups errors in XSLT, sends the digest to Claude for a prioritized fix list | 2026 |
+| `INT_AI_Journal_Entry_Review.clar` | AI-powered integration to review Accounting Journals for Audit Purposes | 2026 |
 ---
 
 ## Aladtec Time-Off Integration (Starter Kit)
