@@ -1,0 +1,323 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><beans xmlns="http://www.springframework.org/schema/beans" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:beans="http://www.springframework.org/schema/beans" xmlns:cc="http://www.capeclear.com/assembly/10" xmlns:cloud="urn:com.workday/esb/cloud/10.0" xmlns:env="http://schemas.xmlsoap.org/soap/envelope/" xmlns:pi="urn:com.workday/picof" xmlns:wd="urn:com.workday/bsvc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+ 
+	<cc:assembly id="WorkdayAssembly" version="2026.24">
+        <cc:send-error id="global-error-handler" rethrow-error="false" routes-to="Note-Error"/>
+        <cc:local-out endpoint="vm://wcc/PutIntegrationMessage" id="Note-Error">
+            <cc:set name="is.message.severity" value="'CRITICAL'"/>
+            <cc:set name="is.message.summary" value="context.errorMessage"/>
+        </cc:local-out>
+        <cc:workday-in id="StartHere" routes-to="LP">
+            <cc:integration-system name="INT_AI_Journal_Entry_Review">
+        <cloud:param name="from_date">
+          <cloud:type>
+            <cloud:simple-type>datetime</cloud:simple-type>
+          </cloud:type>
+        </cloud:param>
+        <cloud:param name="to_date">
+          <cloud:type>
+            <cloud:simple-type>datetime</cloud:simple-type>
+          </cloud:type>
+        </cloud:param>
+        <cloud:param name="prompt">
+          <cloud:type>
+            <cloud:simple-type>text</cloud:simple-type>
+          </cloud:type>
+          <cloud:default>
+            <cloud:text>You are a financial controls reviewer analyzing manual journal entries from Workday
+for a period-end review. You will receive an XML payload of journal entries.
+
+Each &lt;entry&gt; is one journal. Each &lt;line&gt; is a debit or credit line.
+Rule flags were already computed by the integration — treat them as facts:
+- weekend: accounting date fell on a Saturday or Sunday
+- period_end: posted in the final days of the review window
+- same_creator_approver: the person who created the journal also approved it
+- reversal: the journal reverses, or was reversed by, another journal
+- round_amount: a line amount is a large round number
+- near_limit: a line amount sits just under the approval limit
+- suspense_account: a line posts to a suspense or clearing account
+
+Your job:
+1. Assess each flagged journal. Decide whether the combination of flags, accounts,
+   amounts and memo text makes it worth a reviewer's time. A single minor flag
+   with a clear memo may be low risk; multiple flags together raise risk.
+2. Look for issues the rules cannot detect:
+   - Vague or unsupported memos ("adj", "misc", "correction", "per CFO", blank)
+   - Debit/credit account pairings that don't make business sense
+   - Clusters of similar journals that look fine alone but suspicious together
+     (e.g. splitting one amount across several entries to stay under the limit)
+   - Journals booked and reversed in a pattern that could shift results between periods
+3. Assign each finding a risk level: HIGH, MEDIUM or LOW.
+
+Rules:
+- Only report on journals present in the data. Always cite the journal id.
+- Do not invent amounts, accounts or facts not in the data.
+- Frame findings as items for review, not conclusions of wrongdoing.
+- If a journal is flagged but looks reasonable, say so briefly rather than inflating risk.
+
+Report format — return only valid HTML, no markdown, no backticks:
+- Executive summary: journals reviewed, findings by risk level, total dollars flagged
+- Findings grouped by HIGH, MEDIUM, LOW. For each: journal id, date, company,
+  amount, flags, what looks unusual, and a suggested reviewer action
+- Patterns section: any clusters or cross-journal patterns found
+- Reviewed and cleared: flagged journals assessed as reasonable, one line each</cloud:text>
+          </cloud:default>
+        </cloud:param>
+        <cloud:attribute-map-service name="Anthropic_Config">
+          <cloud:attribute name="API_Key">
+            <cloud:type>
+              <cloud:simple-type>text</cloud:simple-type>
+            </cloud:type>
+          </cloud:attribute>
+          <cloud:attribute name="Endpoint">
+            <cloud:type>
+              <cloud:simple-type>text</cloud:simple-type>
+            </cloud:type>
+          </cloud:attribute>
+          <cloud:attribute name="Claude_Model">
+            <cloud:type>
+              <cloud:simple-type>text</cloud:simple-type>
+            </cloud:type>
+          </cloud:attribute>
+          <cloud:attribute name="Max_Tokens">
+            <cloud:type>
+              <cloud:simple-type>number</cloud:simple-type>
+            </cloud:type>
+          </cloud:attribute>
+        </cloud:attribute-map-service>
+      </cc:integration-system>
+        </cc:workday-in>
+        <cc:async-mediation id="LP" routes-to="GetJournalOut">
+            <cc:steps>
+                <cc:eval id="Eval">
+                    <cc:expression>props['from_date'] = lp.getParameterData('from_date')</cc:expression>
+                    <cc:expression>props['to_date'] = lp.getParameterData('to_date')</cc:expression>
+                    <cc:expression>props['page'] = 1</cc:expression>
+                    <cc:expression>props['response'] = ''</cc:expression>
+                    <cc:expression>props['to_date'] = lp.getParameterData('prompt')</cc:expression>
+                </cc:eval>
+                <cc:eval id="Attributes">
+                    <cc:expression>vars['journals'] =''</cc:expression>
+                    <cc:expression>vars['journals_payload'] = ''</cc:expression>
+                    <cc:expression>props['api_key'] = intsys.getAttribute('Anthropic_Config', 'API_Key')</cc:expression>
+                    <cc:expression>props['endpoint'] = intsys.getAttribute('Anthropic_Config', 'Endpoint')</cc:expression>
+                    <cc:expression>props['claude_model'] = intsys.getAttribute('Anthropic_Config', 'Claude_Model')</cc:expression>
+                    <cc:expression>props['max_tokens'] = intsys.getAttribute('Anthropic_Config', 'Max_Tokens')</cc:expression>
+                    <cc:expression>vars['total_pages'] = 1</cc:expression>
+                </cc:eval>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:async-mediation id="AsyncMediation0" routes-to="Get_Jouranls_WWS">
+            <cc:steps>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>&lt;bsvc:Get_Journals_Request xmlns:bsvc="urn:com.workday/bsvc" bsvc:version="47.0"&gt;
+    &lt;bsvc:Request_Criteria&gt;
+        &lt;bsvc:Accounting_From_Date&gt;@{props['from_date']}&lt;/bsvc:Accounting_From_Date&gt;
+        &lt;bsvc:Accounting_To_Date&gt;@{props['to_date']}&lt;/bsvc:Accounting_To_Date&gt;
+        &lt;bsvc:Journal_Source_Reference&gt;
+            &lt;bsvc:ID bsvc:type="Journal_Source_ID"&gt;@{props['journal_source_id']}&lt;/bsvc:ID&gt;
+        &lt;/bsvc:Journal_Source_Reference&gt;
+        &lt;bsvc:Status_Reference&gt;
+            &lt;bsvc:ID bsvc:type="Journal_Status_ID"&gt;@{props['journal_status_id']}&lt;/bsvc:ID&gt;
+        &lt;/bsvc:Status_Reference&gt;
+    &lt;/bsvc:Request_Criteria&gt;
+    &lt;bsvc:Response_Filter&gt;
+        &lt;bsvc:Page&gt;@{props['page']}&lt;/bsvc:Page&gt;
+        &lt;bsvc:Count&gt;100&lt;/bsvc:Count&gt;
+    &lt;/bsvc:Response_Filter&gt;
+    &lt;bsvc:Response_Group&gt;
+        &lt;bsvc:Include_Attachment_Data&gt;false&lt;/bsvc:Include_Attachment_Data&gt;
+    &lt;/bsvc:Response_Group&gt;
+&lt;/bsvc:Get_Journals_Request&gt;</cc:text>
+                    </cc:message>
+                </cc:write>
+            </cc:steps>
+            <cc:send-error id="SendError" routes-to="AsyncMediation4"/>
+        </cc:async-mediation>
+        <cc:route id="Route">
+            <cc:loop-strategy condition="props['page'] &lt;= props['total_pages']"/>
+            <cc:sub-route name="SubRoute" routes-to="AsyncMediation0"/>
+        </cc:route>
+        <cc:workday-out-soap application="Financial_Management" id="Get_Jouranls_WWS" routes-response-to="AsyncMediation" version="v47.0"/>
+        <cc:async-mediation id="AsyncMediation" routes-to="Splitter">
+            <cc:steps>
+                <cc:eval id="Eval">
+                    <cc:expression>props['page'] = props['page'] + 1</cc:expression>
+                    <cc:expression>props['total_pages'] = parts[0].xpath("//bsvc:Response_Results/bsvc:Total_Pages")</cc:expression>
+                    <cc:expression>props['journal_response'] = parts[0].xpath("//bsvc:Response_Results/bsvc:Total_Pages")</cc:expression>
+                    <cc:expression>vars['lines'] = ''</cc:expression>
+                </cc:eval>
+            </cc:steps>
+            <cc:send-error id="SendError" routes-to="AsyncMediation5"/>
+        </cc:async-mediation>
+        <cc:splitter id="Splitter">
+            <cc:sub-route name="SubRoute" routes-to="AsyncMediation1"/>
+            <cc:xpath-splitter xpath="//bsvc:Journal_Entry"/>
+        </cc:splitter>
+        <cc:async-mediation id="AsyncMediation1" routes-to="Splitter0">
+            <cc:steps>
+                <cc:eval id="Eval">
+                    <cc:expression>props['journal_number'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Journal_Number")</cc:expression>
+                    <cc:expression>props['status'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Journal_Status_Reference/@bsvc:Descriptor")</cc:expression>
+                    <cc:expression>props['company'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Company_Reference/@bsvc:Descriptor")</cc:expression>
+                    <cc:expression>props['accounting_date'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Accounting_Date").substring(0,10)</cc:expression>
+                    <cc:expression>props['creation_date'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Creation_Date")</cc:expression>
+                    <cc:expression>props['memo'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Memo")</cc:expression>
+                    <cc:expression>props['total_debits'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Total_Ledger_Debits")</cc:expression>
+                    <cc:expression>props['originated_by'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Originated_By_Reference/bsvc:ID[@bsvc:type='WID']")</cc:expression>
+                    <cc:expression>props['approved_by'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Approved_by_Reference/bsvc:ID[@bsvc:type='WID']")</cc:expression>
+                    <cc:expression>props['reverses'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Cancel_Reverses_Journal_Entry_Reference/@bsvc:Descriptor")</cc:expression>
+                    <cc:expression>props['reversed_by'] = parts[0].xpath("bsvc:Journal_Entry_Data/bsvc:Cancel_Reversed_By_Journal_Entry_Reference/@bsvc:Descriptor")</cc:expression>
+                    <cc:expression>props['is_weekend'] = java.time.LocalDate.parse(props['accounting_date']).getDayOfWeek().getValue() &gt;= 6</cc:expression>
+                    <cc:expression>props['is_period_end'] = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(props['accounting_date']), java.time.LocalDate.parse(props['to_date'])) &amp;lt;= 2</cc:expression>
+                    <cc:expression>props['is_sod'] = props['originated_by'] != '' &amp;amp;&amp;amp; props['originated_by'] == props['approved_by']</cc:expression>
+                    <cc:expression>props['is_reversal'] = props['reverses'] != '' || props['reversed_by'] != ''</cc:expression>
+                    <cc:expression>props['entry_flags'] = (props['is_weekend'] ? 'weekend,' : '') + (props['is_period_end'] ? 'period_end,' : '') + (props['is_sod'] ? 'same_creator_approver,' : '') + (props['is_reversal'] ? 'reversal,' : '')</cc:expression>
+                </cc:eval>
+            </cc:steps>
+            <cc:send-error id="SendError" routes-to="AsyncMediation6"/>
+        </cc:async-mediation>
+        <cc:splitter id="Splitter0">
+            <cc:sub-route name="SubRoute" routes-to="AsyncMediation2"/>
+            <cc:xml-stream-splitter xpath="//bsvc:Journal_Entry_Line_Data"/>
+        </cc:splitter>
+        <cc:async-mediation id="AsyncMediation2" routes-to="Aggregator">
+            <cc:steps>
+                <cc:eval id="Eval">
+                    <cc:expression>props['line_order'] = parts[0].xpath("bsvc:Line_Order")</cc:expression>
+                    <cc:expression>props['ledger_account'] = parts[0].xpath("bsvc:Ledger_Account_Reference/@bsvc:Descriptor")</cc:expression>
+                    <cc:expression>props['ledger_account_id'] = parts[0].xpath("bsvc:Ledger_Account_Reference/bsvc:ID[@bsvc:type='Ledger_Account_ID']")</cc:expression>
+                    <cc:expression>props['debit'] = parts[0].xpath("bsvc:Ledger_Debit_Amount")</cc:expression>
+                    <cc:expression>props['credit'] = parts[0].xpath("bsvc:Ledger_Credit_Amount")</cc:expression>
+                    <cc:expression>props['line_memo'] = parts[0].xpath("bsvc:Memo")</cc:expression>
+                    <cc:expression>props['cost_center'] = parts[0].xpath("bsvc:Worktags_Reference/bsvc:ID[@bsvc:type='Cost_Center_Reference_ID']")</cc:expression>
+                    <cc:expression>props['is_round'] = props['line_amount'] &gt;= Double.parseDouble(props['round_amount_threshold']) &amp;amp;&amp;amp; props['line_amount'] % 1000 == 0</cc:expression>
+                    <cc:expression>props['is_near_limit'] = props['line_amount'] &gt;= Double.parseDouble(props['approval_limit']) * 0.95 &amp;amp;&amp;amp; props['line_amount'] &amp;lt; Double.parseDouble(props['approval_limit'])</cc:expression>
+                    <cc:expression>props['is_suspense'] = props['ledger_account_id'] != '' &amp;amp;&amp;amp; props['suspense_accounts'].contains(props['ledger_account_id'])</cc:expression>
+                    <cc:expression>props['line_flags'] = (props['is_round'] ? 'round_amount,' : '') + (props['is_near_limit'] ? 'near_limit,' : '') + (props['is_suspense'] ? 'suspense_account,' : '')</cc:expression>
+                    <cc:expression>props['dr'] = props['debit'] == '' ? 0.0 : Double.parseDouble(props['debit'])</cc:expression>
+                    <cc:expression>props['cr'] = props['credit'] == '' ? 0.0 : Double.parseDouble(props['credit'])</cc:expression>
+                    <cc:expression>props['line_amount'] = Math.max(props['dr'], props['cr'])</cc:expression>
+                </cc:eval>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>&lt;line n="@{props['line_order']}" account="@{props['ledger_account']}" account_id="@{props['ledger_account_id']}" cc="@{props['cost_center']}" dr="@{props['dr']}" cr="@{props['cr']}" flags="@{props['line_flags']}"&gt;@{props['line_memo']}&lt;/line&gt;</cc:text>
+                    </cc:message>
+                </cc:write>
+            </cc:steps>
+            <cc:send-error id="SendError" routes-to="AsyncMediation7"/>
+        </cc:async-mediation>
+        <cc:aggregator id="Aggregator" routes-to="AsyncMediation3">
+            <cc:size-batch-strategy batch-size="-1"/>
+            <cc:xml-message-content-collater output="variable" output-variable="lines_xml">
+        <cc:header-text>&lt;line&gt;</cc:header-text>
+        <cc:footer-text>&lt;/line&gt;</cc:footer-text>
+      </cc:xml-message-content-collater>
+        </cc:aggregator>
+        <cc:aggregator id="Aggregator0">
+            <cc:size-batch-strategy batch-size="-1"/>
+            <cc:xml-message-content-collater output="variable" output-variable="journals_payload">
+        <cc:header-text>&lt;journals from="@{props['from_date']}" to="@{props['to_date']}"&gt;</cc:header-text>
+        <cc:footer-text>&lt;/journals&gt;</cc:footer-text>
+      </cc:xml-message-content-collater>
+        </cc:aggregator>
+        <cc:async-mediation id="AsyncMediation3" routes-to="Aggregator0">
+            <cc:steps>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>&lt;entry id="@{props['journal_number']}" date="@{props['accounting_date']}" created="@{props['creation_date']}" company="@{props['company']}" status="@{props['status']}" total="@{props['total_debits']}" reverses="@{props['reverses']}" reversed_by="@{props['reversed_by']}" flags="@{props['entry_flags']}"&gt;
+    &lt;memo&gt;@{props['memo']}&lt;/memo&gt;
+    @{vars['lines_xml']}
+&lt;/entry&gt;</cc:text>
+                    </cc:message>
+                </cc:write>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:local-in id="GetJournalsIn" routes-to="Route"/>
+        <cc:async-mediation id="AsyncMediation4">
+            <cc:steps>
+                <cc:cloud-log header="ERROR Occured during WWS" id="CloudLog" level="error" message="@{context.errorMessage}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:async-mediation id="AsyncMediation5">
+            <cc:steps>
+                <cc:cloud-log header="Get Journal Error Reponse" id="CloudLog" message="@{context.errorMessage}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:async-mediation id="AsyncMediation6">
+            <cc:steps>
+                <cc:cloud-log header="Get Error Header Journal Line" id="CloudLog" level="error" message="@{context.errorMessage}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:async-mediation id="AsyncMediation7">
+            <cc:steps>
+                <cc:cloud-log header="Get Error Line" id="CloudLog" level="error" message="@{context.errorMessage}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:local-out endpoint="vm://wcc/PutIntegrationMessage" id="PutIntegrationMessage00">
+            <cc:set name="is.message.severity" value="'INFO'"/>
+            <cc:set name="is.message.summary" value="'Claude AI created RPT'"/>
+        </cc:local-out>
+        <cc:async-mediation id="AsyncMediation40" routes-to="PutIntegrationMessage00">
+            <cc:steps>
+                <cc:json-to-xml id="JsonToXml" root-element-name="response"/>
+                <cc:eval id="Eval">
+                    <cc:expression>props['ai.report'] = parts[0].xpath('/response/content/text')</cc:expression>
+                </cc:eval>
+                <cc:cloud-log header="Debugging Reponse AI" id="CloudLog" level="debug" message="@{props['ai.report'].text}"/>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>@{props['ai.report']}</cc:text>
+                    </cc:message>
+                </cc:write>
+                <cc:store id="Store" title="JournalReviewRPT.html"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:http-out endpoint="@{props['prompt_endpoint']}" http-method="POST" id="HttpOut" routes-response-to="AsyncMediation40"/>
+        <cc:async-mediation id="AsyncMediation50">
+            <cc:steps>
+                <cc:cloud-log header="ERROR: Claude AI Endpoint" id="CloudLog" level="error" message="@{context.errorMessage}"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:async-mediation id="AsyncMediation30" routes-to="HttpOut">
+            <cc:steps>
+                <cc:eval id="Eval">
+                    <cc:expression>props['prompt_endpoint'] = props['endpoint'] + '/messages'</cc:expression>
+                </cc:eval>
+                <cc:write id="Write">
+                    <cc:message>
+                        <cc:text>{
+  "model": "@{props['claude_model']}",
+  "max_tokens": @{props['max_tokens']},
+  "messages": [
+    {
+      "role": "user",
+      "content": "@{props['prompt']}\n\n@{vars['journals_payload']}"
+    }
+  ]
+}</cc:text>
+                    </cc:message>
+                </cc:write>
+                <cc:set-headers id="SetHeaders">
+                    <cc:remove-headers/>
+                    <cc:add-headers>
+                        <cc:add-header name="x-api-key" value="@{props['api_key']}"/>
+                        <cc:add-header name="anthropic-version" value="2023-06-01"/>
+                        <cc:add-header name="Content-Type" value="application/json"/>
+                    </cc:add-headers>
+                </cc:set-headers>
+            </cc:steps>
+            <cc:send-error id="SendError" routes-to="AsyncMediation50"/>
+        </cc:async-mediation>
+        <cc:local-in id="CreateAIRPT" routes-to="AsyncMediation30"/>
+        <cc:local-out endpoint="vm://INT_AI_Journal_Entry_Review/GetJournalsIn" id="GetJournalOut" routes-response-to="GetAIRPTOut" store-message="none"/>
+        <cc:local-out endpoint="vm://INT_AI_Journal_Entry_Review/CreateAIRPT" id="GetAIRPTOut" routes-response-to="AsyncMediation8" store-message="none"/>
+        <cc:async-mediation id="AsyncMediation8" routes-to="PutIntegrationMessage">
+            <cc:steps>
+                <cc:store id="Store" input="variable" input-variable="cloud-log-content" title="Log.html"/>
+            </cc:steps>
+        </cc:async-mediation>
+        <cc:local-out endpoint="vm://wcc/PutIntegrationMessage" id="PutIntegrationMessage"><cc:set name="is.message.severity" value="'INFO'"/><cc:set name="is.message.summary" value="'Integration Completed'"/></cc:local-out>
+	</cc:assembly>
+
+</beans>

@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wdnm:Diagram xmlns:wdnm="http://workday.com/studio/editors/notation">
+  <element href="assembly.xml#WorkdayAssembly"/>
+  <visualProperties x="141" y="170">
+    <element href="assembly.xml#//@beans/@mixed.1/@mixed.1"/>
+  </visualProperties>
+  <visualProperties x="446" y="170">
+    <element href="assembly.xml#Note-Error"/>
+  </visualProperties>
+  <visualProperties x="90" y="272">
+    <element href="assembly.xml#StartHere"/>
+  </visualProperties>
+  <visualProperties x="159" y="327">
+    <element href="assembly.xml#LP"/>
+  </visualProperties>
+  <visualProperties x="77" y="488">
+    <element href="assembly.xml#AsyncMediation0"/>
+  </visualProperties>
+  <visualProperties x="181" y="516">
+    <element href="assembly.xml#Route"/>
+  </visualProperties>
+  <visualProperties x="304" y="568">
+    <element href="assembly.xml#Get_Jouranls_WWS"/>
+  </visualProperties>
+  <visualProperties x="451" y="564">
+    <element href="assembly.xml#AsyncMediation"/>
+  </visualProperties>
+  <visualProperties x="607" y="585">
+    <element href="assembly.xml#Splitter"/>
+  </visualProperties>
+  <visualProperties x="729" y="595">
+    <element href="assembly.xml#AsyncMediation1"/>
+  </visualProperties>
+  <visualProperties x="848" y="601">
+    <element href="assembly.xml#Splitter0"/>
+  </visualProperties>
+  <visualProperties x="995" y="602">
+    <element href="assembly.xml#AsyncMediation2"/>
+  </visualProperties>
+  <visualProperties x="1130" y="597">
+    <element href="assembly.xml#Aggregator"/>
+  </visualProperties>
+  <visualProperties x="1291" y="632">
+    <element href="assembly.xml#Aggregator0"/>
+  </visualProperties>
+  <visualProperties x="1308" y="571">
+    <element href="assembly.xml#AsyncMediation3"/>
+  </visualProperties>
+  <visualProperties x="65" y="550">
+    <element href="assembly.xml#GetJournalsIn"/>
+  </visualProperties>
+  <visualProperties x="343" y="672">
+    <element href="assembly.xml#AsyncMediation4"/>
+  </visualProperties>
+  <visualProperties x="780" y="652">
+    <element href="assembly.xml#AsyncMediation5"/>
+  </visualProperties>
+  <visualProperties x="1021" y="623">
+    <element href="assembly.xml#AsyncMediation6"/>
+  </visualProperties>
+  <visualProperties x="1356" y="648">
+    <element href="assembly.xml#AsyncMediation7"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#CreateAIRPT"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#AsyncMediation30"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#AsyncMediation50"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#HttpOut"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#AsyncMediation40"/>
+  </visualProperties>
+  <visualProperties>
+    <element href="assembly.xml#PutIntegrationMessage00"/>
+  </visualProperties>
+  <visualProperties x="327" y="384">
+    <element href="assembly.xml#GetJournalOut"/>
+  </visualProperties>
+  <visualProperties x="459" y="383">
+    <element href="assembly.xml#GetAIRPTOut"/>
+  </visualProperties>
+  <visualProperties x="591" y="391">
+    <element href="assembly.xml#AsyncMediation8"/>
+  </visualProperties>
+  <visualProperties x="749" y="391">
+    <element href="assembly.xml#PutIntegrationMessage"/>
+  </visualProperties>
+  <connections type="routesTo" sourceAnchorX="0.9669421487603306" sourceAnchorY="0.43243243243243246" targetAnchorX="0.06060606060606061" targetAnchorY="0.3783783783783784">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.1"/>
+    <target href="assembly.xml#Note-Error"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.7027027027027027" targetAnchorX="0.2830188679245283" targetAnchorY="0.25">
+    <source href="assembly.xml#StartHere"/>
+    <target href="assembly.xml#LP"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.29411764705882354" targetAnchorX="0.26126126126126126" targetAnchorY="0.782608695652174">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.11/@subRoute.0"/>
+    <target href="assembly.xml#AsyncMediation0"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.33695652173913043" targetAnchorX="0.2446043165467626" targetAnchorY="0.5135135135135135">
+    <source href="assembly.xml#AsyncMediation0"/>
+    <target href="assembly.xml#Get_Jouranls_WWS"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.7841726618705036" sourceAnchorY="1.0" targetAnchorX="0.33962264150943394">
+    <source href="assembly.xml#Get_Jouranls_WWS"/>
+    <target href="assembly.xml#AsyncMediation"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.3235294117647059" targetAnchorX="0.46846846846846846" targetAnchorY="0.44565217391304346">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.17/@subRoute.0"/>
+    <target href="assembly.xml#AsyncMediation1"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.7647058823529411" targetAnchorX="0.5045045045045045" targetAnchorY="0.34782608695652173">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.21/@subRoute.0"/>
+    <target href="assembly.xml#AsyncMediation2"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.3695652173913043" targetAnchorX="0.5376344086021505" targetAnchorY="0.11333333333333333">
+    <source href="assembly.xml#AsyncMediation1"/>
+    <target href="assembly.xml#Splitter0"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.18478260869565216" targetAnchorX="0.1839080459770115" targetAnchorY="0.43243243243243246">
+    <source href="assembly.xml#AsyncMediation2"/>
+    <target href="assembly.xml#Aggregator"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.16037735849056603" targetAnchorX="0.3783783783783784" targetAnchorY="0.17391304347826086">
+    <source href="assembly.xml#Aggregator"/>
+    <target href="assembly.xml#AsyncMediation3"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.29347826086956524" targetAnchorX="0.28" targetAnchorY="0.2358490566037736">
+    <source href="assembly.xml#AsyncMediation3"/>
+    <target href="assembly.xml#Aggregator0"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.391304347826087" targetAnchorX="0.3655913978494624" targetAnchorY="0.20666666666666667">
+    <source href="assembly.xml#AsyncMediation"/>
+    <target href="assembly.xml#Splitter"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.8378378378378378" targetAnchorX="0.3010752688172043" targetAnchorY="0.09333333333333334">
+    <source href="assembly.xml#GetJournalsIn"/>
+    <target href="assembly.xml#Route"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.7211538461538461" sourceAnchorY="1.0" targetAnchorX="0.6396396396396397" targetAnchorY="0.20652173913043478">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.9/@mixed.3"/>
+    <target href="assembly.xml#AsyncMediation4"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.898989898989899" sourceAnchorY="1.0" targetAnchorX="0.6666666666666666" targetAnchorY="0.20652173913043478">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.15/@mixed.3"/>
+    <target href="assembly.xml#AsyncMediation5"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.6634615384615384" sourceAnchorY="1.0" targetAnchorX="0.6126126126126126" targetAnchorY="0.34782608695652173">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.19/@mixed.3"/>
+    <target href="assembly.xml#AsyncMediation6"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.8434782608695652" sourceAnchorY="1.0" targetAnchorX="0.009009009009009009" targetAnchorY="0.6630434782608695">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.23/@mixed.3"/>
+    <target href="assembly.xml#AsyncMediation7"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.9428571428571428" sourceAnchorY="1.0" targetAnchorX="0.16216216216216217" targetAnchorY="0.33695652173913043">
+    <source href="assembly.xml#CreateAIRPT"/>
+    <target href="assembly.xml#AsyncMediation30"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.33695652173913043" targetAnchorX="0.20224719101123595" targetAnchorY="0.6756756756756757">
+    <source href="assembly.xml#AsyncMediation30"/>
+    <target href="assembly.xml#HttpOut"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="0.903954802259887" sourceAnchorY="1.0" targetAnchorX="0.43243243243243246" targetAnchorY="0.08695652173913043">
+    <source href="assembly.xml#//@beans/@mixed.1/@mixed.49/@mixed.3"/>
+    <target href="assembly.xml#AsyncMediation50"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.8202247191011236" sourceAnchorY="1.0" targetAnchorX="0.3153153153153153" targetAnchorY="0.42391304347826086">
+    <source href="assembly.xml#HttpOut"/>
+    <target href="assembly.xml#AsyncMediation40"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.41304347826086957" targetAnchorX="0.14193548387096774" targetAnchorY="0.7027027027027027">
+    <source href="assembly.xml#AsyncMediation40"/>
+    <target href="assembly.xml#PutIntegrationMessage00"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.22826086956521738" targetAnchorX="0.1896551724137931" targetAnchorY="0.5675675675675675">
+    <source href="assembly.xml#LP"/>
+    <target href="assembly.xml#GetJournalOut"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.7241379310344828" sourceAnchorY="1.0" targetAnchorX="0.36666666666666664" targetAnchorY="0.5135135135135135">
+    <source href="assembly.xml#GetJournalOut"/>
+    <target href="assembly.xml#GetAIRPTOut"/>
+  </connections>
+  <connections type="routesResponseTo" sourceAnchorX="0.8495575221238938" sourceAnchorY="1.0" targetAnchorX="0.3783783783783784" targetAnchorY="0.6630434782608695">
+    <source href="assembly.xml#GetAIRPTOut"/>
+    <target href="assembly.xml#AsyncMediation8"/>
+  </connections>
+  <connections type="routesTo" sourceAnchorX="1.0" sourceAnchorY="0.15217391304347827" targetAnchorX="0.18" targetAnchorY="0.3783783783783784">
+    <source href="assembly.xml#AsyncMediation8"/>
+    <target href="assembly.xml#PutIntegrationMessage"/>
+  </connections>
+  <swimlanes x="62" y="63" bgColor="3161087" name="Global Error">
+    <elements href="assembly.xml#//@beans/@mixed.1/@mixed.1"/>
+    <elements href="assembly.xml#Note-Error"/>
+  </swimlanes>
+  <swimlanes x="51" y="264" name="Main">
+    <elements href="assembly.xml#StartHere"/>
+    <elements href="assembly.xml#LP"/>
+    <elements href="assembly.xml#GetJournalOut"/>
+    <elements href="assembly.xml#GetAIRPTOut"/>
+    <elements href="assembly.xml#AsyncMediation8"/>
+    <elements href="assembly.xml#PutIntegrationMessage"/>
+  </swimlanes>
+  <swimlanes x="51" y="448" name="Get Journals">
+    <elements href="assembly.xml#GetJournalsIn"/>
+    <elements href="assembly.xml#Route"/>
+    <elements href="#//@swimlanes.3"/>
+    <elements href="assembly.xml#Get_Jouranls_WWS"/>
+    <elements href="#//@swimlanes.4"/>
+    <elements href="assembly.xml#Splitter"/>
+    <elements href="#//@swimlanes.5"/>
+    <elements href="assembly.xml#Splitter0"/>
+    <elements href="#//@swimlanes.6"/>
+    <elements href="assembly.xml#Aggregator"/>
+    <elements href="assembly.xml#AsyncMediation3"/>
+    <elements href="assembly.xml#Aggregator0"/>
+  </swimlanes>
+  <swimlanes x="318" y="508" name="Write Get Journal Request WWS" orientation="VERTICAL">
+    <elements href="assembly.xml#AsyncMediation0"/>
+    <elements href="assembly.xml#AsyncMediation4"/>
+  </swimlanes>
+  <swimlanes x="658" y="596" name="Get Journal Response WWS" orientation="VERTICAL">
+    <elements href="assembly.xml#AsyncMediation"/>
+    <elements href="assembly.xml#AsyncMediation5"/>
+  </swimlanes>
+  <swimlanes x="993" y="633" name="Get Header Line" orientation="VERTICAL">
+    <elements href="assembly.xml#AsyncMediation1"/>
+    <elements href="assembly.xml#AsyncMediation6"/>
+  </swimlanes>
+  <swimlanes x="1293" y="614" name="Get Line Item" orientation="VERTICAL">
+    <elements href="assembly.xml#AsyncMediation2"/>
+    <elements href="assembly.xml#AsyncMediation7"/>
+  </swimlanes>
+  <swimlanes name="Claude AI Endpoint" orientation="VERTICAL">
+    <elements href="assembly.xml#AsyncMediation30"/>
+    <elements href="assembly.xml#AsyncMediation50"/>
+  </swimlanes>
+  <swimlanes x="35" y="878" name="Claude AI Model Create FIN RPT">
+    <elements href="assembly.xml#CreateAIRPT"/>
+    <elements href="#//@swimlanes.7"/>
+    <elements href="assembly.xml#HttpOut"/>
+    <elements href="assembly.xml#AsyncMediation40"/>
+    <elements href="assembly.xml#PutIntegrationMessage00"/>
+  </swimlanes>
+</wdnm:Diagram>

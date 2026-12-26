@@ -2413,6 +2413,197 @@ Integration event messages often contain worker IDs, emails, and sometimes names
 The reason this works well with AI is the grouping step, not the model. Two hundred failures from one bad credential look like noise to a human scanning events, but after masking and grouping they become one line: "SSH authentication failed — 200 events — 3 integrations." Claude's job is then small and well-defined: explain each grouped issue, rank it, and say who should fix it. Keep Claude's output strict and structured so it can be joined back to the digest and turned into a report or a ticket later.
 
 ---
+## AI-Powered Journal Entry Review
+
+### Overview
+This integration pulls manual journal entries from Workday for a date window, applies rule-based control checks in Studio, and sends a slimmed-down payload to Claude AI for risk review. Claude assesses the flagged journals, looks for patterns the rules can't catch, and returns an HTML report grouped by HIGH, MEDIUM and LOW risk for controllers and auditors to review.
+
+The design splits the work deliberately. **Studio does the mechanical checks** (dates, amounts, matching IDs) exactly and for free. **Claude does the judgment** (vague memos, odd account pairings, cross-journal patterns) and writes the explanation. Raw `Get_Journals` XML is never sent to Claude: it is too large and too expensive, and it buries the signal.
+
+This integration only produces a report. It never changes a journal.
+
+### What's Included
+- Date range launch parameters to control the accounting date window
+- Configurable AI prompt via launch parameter with a sensible default
+- `Get_Journals` SOAP call via `Financial_Management` v47.0, filtered to manual journals by Journal Source and Status
+- Paging loop via a Route with a loop strategy (`Count=100` per page, loops until `Total_Pages`)
+- Nested splitter pattern: outer splitter per journal (header), inner splitter per journal line
+- Journal-level rule flags computed in Studio: weekend posting, period-end posting, same creator and approver, reversal
+- Line-level rule flags computed in Studio: round-dollar amount, amount just under the approval limit, suspense/clearing account
+- Two aggregators building a compact attribute-based XML payload (`<journals>` → `<entry>` → `<lines>` → `<line>`)
+- POST to Anthropic `/v1/messages` with model, max tokens, and API key from attributes
+- JSON to XML conversion on the Claude response, with the report stored as `AuditRPT.html`
+- Per-step error handling on the WWS request, response, header, line, and Claude API steps
+- Global error handler for unexpected failures
+- Audit log stored at integration completion
+
+### What's NOT Included (still needed for production)
+- **Multiple approvers:** `Approved_by_Reference` can repeat. The integration reads only the first approver, so the same-creator-and-approver check may miss a journal where the creator is a second approver
+- **Company filter:** `Organization_Reference` is not used. The integration runs across all companies. Add a route with two request variants if you need a single-company run
+- **Context size fallback:** a very large period can still exceed Claude's context window even after slimming. Batch by company or by N journals per call for large tenants
+- **Holiday calendar:** the weekend flag covers Saturday and Sunday only. Company holidays are not checked
+- **Functional reversals:** only cancel reversals are captured. `Functional_Reverses` and `Functional_Reversed_By` references are ignored
+- **PII:** worker WIDs are used in Studio for the creator and approver comparison but are not sent to Claude. If you add names to the payload, reuse the HashMap anonymization from `INT_PII_Claude_Get_Workers.clar`
+- **Automated follow-up:** findings are not routed to anyone. Add delivery (email or SFTP) or task creation after the report step
+- Retry logic on Claude API failure
+- Prompt injection protection: the prompt launch parameter is passed directly to Claude
+
+### ⚠️ Key Assumptions
+> These assumptions must be validated before deploying to any environment.
+
+**1. Manual journals are identifiable by Journal Source**
+The request filters on `Journal_Source_Reference` using the `journal_source_id` prop. Confirm the manual journal source ID in your tenant (often something like `Manual_Journal`) and that `Journal_Source_ID` is the correct ID type.
+
+**2. Journal status ID type is `Journal_Status_ID`**
+Confirm the ID type and value in your tenant. Use Posted for a post-close review, or Draft / In Progress for a pre-close check.
+
+**3. Ledger amounts are in a single reporting currency per company**
+The round-dollar and approval-limit checks use `Ledger_Debit_Amount` and `Ledger_Credit_Amount`, not transaction amounts, so multi-currency journals are compared consistently.
+
+**4. Period end is measured from `to_date`**
+The `period_end` flag fires for journals within 2 days of `to_date`. If you run a window that is not a full accounting period, the flag means "last days of the window."
+
+**5. Anthropic API key has sufficient quota**
+One API call fires per run. Ensure your Anthropic account has sufficient credits before scheduling.
+
+### Integration System Attributes
+| Attribute Map | Attribute | Type | Description |
+|---------------|-----------|------|-------------|
+| Anthropic_Config | `API_Key` | Password | Anthropic API key from console.anthropic.com |
+| Anthropic_Config | `Endpoint` | Text | Anthropic base URL — `https://api.anthropic.com/v1` |
+| Anthropic_Config | `Claude_Model` | Text | Claude model ID |
+| Anthropic_Config | `Max_Tokens` | Number | Max tokens for the report — use `4096` or higher |
+
+### Values to Set Before Running
+The assembly references these props in the `Get_Journals` request and the flag logic, but does not set them. Add them to the LP eval with your tenant's values before running.
+
+| Prop | Used In | Description |
+|------|---------|-------------|
+| `journal_source_id` | Get_Journals request | Journal Source ID for manual journals |
+| `journal_status_id` | Get_Journals request | Journal Status ID to review (e.g. Posted) |
+| `round_amount_threshold` | Line flags | Minimum amount for the round-dollar flag (e.g. `5000`) |
+| `approval_limit` | Line flags | Approval limit for the near-limit flag (e.g. `10000`) |
+| `suspense_accounts` | Line flags | Comma-separated Ledger Account IDs treated as suspense/clearing |
+
+### Launch Parameters
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `from_date` | Datetime | Yes | Start of the accounting date window |
+| `to_date` | Datetime | Yes | End of the accounting date window |
+| `prompt` | Text | No | AI prompt sent to Claude. Defaults to the journal controls review prompt |
+
+### Rule Flags
+| Level | Flag | Logic |
+|-------|------|-------|
+| Journal | `weekend` | Accounting date is a Saturday or Sunday |
+| Journal | `period_end` | Accounting date is within 2 days of `to_date` |
+| Journal | `same_creator_approver` | Originated-by WID equals Approved-by WID |
+| Journal | `reversal` | Journal reverses, or was reversed by, another journal |
+| Line | `round_amount` | Amount ≥ `round_amount_threshold` and divisible by 1,000 |
+| Line | `near_limit` | Amount within 5% below `approval_limit` |
+| Line | `suspense_account` | Ledger Account ID is in `suspense_accounts` |
+
+### Payload Sent to Claude
+Attributes are used instead of child elements to keep the token count low.
+```xml
+<journals from="2026-11-01" to="2026-11-30">
+  <entry id="JE-10442" date="2026-11-29" company="Acme US" status="Posted" total="9950.00"
+         reverses="" reversed_by="" flags="weekend,period_end,same_creator_approver,">
+    <memo>adj per CFO</memo>
+    <lines>
+      <line n="1" account="6100 Consulting" account_id="6100" cc="CC100" dr="9950.0" cr="0.0" flags="near_limit,">Q4 accrual</line>
+      <line n="2" account="2100 Accrued Liabilities" account_id="2100" cc="CC100" dr="0.0" cr="9950.0" flags="">Q4 accrual</line>
+    </lines>
+  </entry>
+</journals>
+```
+
+### Default Prompt
+```
+You are a financial controls reviewer analyzing manual journal entries from Workday
+for a period-end review. You will receive an XML payload of journal entries.
+
+Each <entry> is one journal. Each <line> is a debit or credit line.
+Rule flags were already computed by the integration — treat them as facts:
+- weekend: accounting date fell on a Saturday or Sunday
+- period_end: posted in the final days of the review window
+- same_creator_approver: the person who created the journal also approved it
+- reversal: the journal reverses, or was reversed by, another journal
+- round_amount: a line amount is a large round number
+- near_limit: a line amount sits just under the approval limit
+- suspense_account: a line posts to a suspense or clearing account
+
+Your job:
+1. Assess each flagged journal. Decide whether the combination of flags, accounts,
+   amounts and memo text makes it worth a reviewer's time. A single minor flag
+   with a clear memo may be low risk; multiple flags together raise risk.
+2. Look for issues the rules cannot detect:
+   - Vague or unsupported memos ("adj", "misc", "correction", "per CFO", blank)
+   - Debit/credit account pairings that don't make business sense
+   - Clusters of similar journals that look fine alone but suspicious together
+     (e.g. splitting one amount across several entries to stay under the limit)
+   - Journals booked and reversed in a pattern that could shift results between periods
+3. Assign each finding a risk level: HIGH, MEDIUM or LOW.
+
+Rules:
+- Only report on journals present in the data. Always cite the journal id.
+- Do not invent amounts, accounts or facts not in the data.
+- Frame findings as items for review, not conclusions of wrongdoing.
+- If a journal is flagged but looks reasonable, say so briefly rather than inflating risk.
+
+Report format — return only valid HTML, no markdown, no backticks:
+- Executive summary: journals reviewed, findings by risk level, total dollars flagged
+- Findings grouped by HIGH, MEDIUM, LOW. For each: journal id, date, company,
+  amount, flags, what looks unusual, and a suggested reviewer action
+- Patterns section: any clusters or cross-journal patterns found
+- Reviewed and cleared: flagged journals assessed as reasonable, one line each
+```
+
+### WWS Calls
+| Call | Web Service | Version | Purpose |
+|------|-------------|---------|---------|
+| `Get_Journals` | Financial_Management | v47.0 | Pulls manual journals for the accounting date window, paged at 100 per call |
+
+### Output
+| File | Format | Destination |
+|------|--------|-------------|
+| `AuditRPT.html` | HTML | Workday Document Repository |
+| `Log.html` | HTML | Workday Document Repository — cloud log audit trail |
+
+### Flow Overview
+```
+Start → Init (launch params + attributes, page = 1)
+     → Route loop: page <= total_pages
+         → Build Get_Journals request (page N) → Get_Journals (Financial_Management v47.0)
+         → Read Total_Pages → page + 1
+         → Outer Splitter (//bsvc:Journal_Entry) → per journal:
+             → Extract header fields → compute journal flags
+             → Inner Splitter (//bsvc:Journal_Entry_Line_Data) → per line:
+                 → Extract line fields → compute line flags → write <line>
+             → Inner Aggregator → <lines>
+             → Write <entry> (header + lines)
+         → Outer Aggregator → <journals> payload
+     → Build Claude JSON payload → Set auth headers
+     → POST to Anthropic /v1/messages
+     → JSON to XML → Extract report → Store AuditRPT.html
+     → Store audit log → Integration Complete
+```
+
+### Error Handling
+| Scenario | Severity | Behaviour |
+|----------|----------|-----------|
+| Get_Journals request build fails | ERROR | Cloud log "ERROR Occured during WWS" |
+| Get_Journals response processing fails | ERROR | Cloud log "Get Journal Error Response" |
+| Journal header extraction fails | ERROR | Cloud log "Get Error Header Journal Line" |
+| Journal line extraction fails | ERROR | Cloud log "Get Error Line" |
+| Claude API POST fails | ERROR | Cloud log "ERROR: Claude AI Endpoint" |
+| Unexpected error | CRITICAL | Global handler, PutIntegrationMessage |
+| Success | INFO | "Claude AI created RPT" and "Integration Completed" |
+
+### 🤖 A Note on AI Review
+Claude's output is a review aid, not an audit conclusion. The rule flags are deterministic and reliable. Claude's assessments of memos, account pairings and patterns are judgment calls that can produce false positives and can miss things. Every finding should be checked by a person before any action is taken. The prompt explicitly allows Claude to clear a flagged journal as reasonable, which keeps the report focused on the entries that actually deserve a reviewer's time.
+
+---
 
 ## Contributing
 

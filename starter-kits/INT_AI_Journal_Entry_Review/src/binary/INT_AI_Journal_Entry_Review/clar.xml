@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<cloud:cloud-collection xmlns:cloud="urn:com.workday/esb/cloud/10.0" name="INT_AI_Journal_Entry_Review">
+  <cloud:attribute-map-service name="Anthropic_Config">
+    <cloud:attribute name="API_Key">
+      <cloud:type>
+        <cloud:simple-type>text</cloud:simple-type>
+      </cloud:type>
+    </cloud:attribute>
+    <cloud:attribute name="Endpoint">
+      <cloud:type>
+        <cloud:simple-type>text</cloud:simple-type>
+      </cloud:type>
+    </cloud:attribute>
+    <cloud:attribute name="Claude_Model">
+      <cloud:type>
+        <cloud:simple-type>text</cloud:simple-type>
+      </cloud:type>
+    </cloud:attribute>
+    <cloud:attribute name="Max_Tokens">
+      <cloud:type>
+        <cloud:simple-type>number</cloud:simple-type>
+      </cloud:type>
+    </cloud:attribute>
+  </cloud:attribute-map-service>
+  <cloud:integration name="INT_AI_Journal_Entry_Review">
+    <cloud:in-connector id="StartHere">
+      <cloud:integration-system name="INT_AI_Journal_Entry_Review">
+        <cloud:param name="from_date">
+          <cloud:type>
+            <cloud:simple-type>datetime</cloud:simple-type>
+          </cloud:type>
+        </cloud:param>
+        <cloud:param name="to_date">
+          <cloud:type>
+            <cloud:simple-type>datetime</cloud:simple-type>
+          </cloud:type>
+        </cloud:param>
+        <cloud:param name="prompt">
+          <cloud:type>
+            <cloud:simple-type>text</cloud:simple-type>
+          </cloud:type>
+          <cloud:default>
+            <cloud:text>You are a financial controls reviewer analyzing manual journal entries from Workday
+for a period-end review. You will receive an XML payload of journal entries.
+
+Each &lt;entry> is one journal. Each &lt;line> is a debit or credit line.
+Rule flags were already computed by the integration — treat them as facts:
+- weekend: accounting date fell on a Saturday or Sunday
+- period_end: posted in the final days of the review window
+- same_creator_approver: the person who created the journal also approved it
+- reversal: the journal reverses, or was reversed by, another journal
+- round_amount: a line amount is a large round number
+- near_limit: a line amount sits just under the approval limit
+- suspense_account: a line posts to a suspense or clearing account
+
+Your job:
+1. Assess each flagged journal. Decide whether the combination of flags, accounts,
+   amounts and memo text makes it worth a reviewer's time. A single minor flag
+   with a clear memo may be low risk; multiple flags together raise risk.
+2. Look for issues the rules cannot detect:
+   - Vague or unsupported memos (&quot;adj&quot;, &quot;misc&quot;, &quot;correction&quot;, &quot;per CFO&quot;, blank)
+   - Debit/credit account pairings that don't make business sense
+   - Clusters of similar journals that look fine alone but suspicious together
+     (e.g. splitting one amount across several entries to stay under the limit)
+   - Journals booked and reversed in a pattern that could shift results between periods
+3. Assign each finding a risk level: HIGH, MEDIUM or LOW.
+
+Rules:
+- Only report on journals present in the data. Always cite the journal id.
+- Do not invent amounts, accounts or facts not in the data.
+- Frame findings as items for review, not conclusions of wrongdoing.
+- If a journal is flagged but looks reasonable, say so briefly rather than inflating risk.
+
+Report format — return only valid HTML, no markdown, no backticks:
+- Executive summary: journals reviewed, findings by risk level, total dollars flagged
+- Findings grouped by HIGH, MEDIUM, LOW. For each: journal id, date, company,
+  amount, flags, what looks unusual, and a suggested reviewer action
+- Patterns section: any clusters or cross-journal patterns found
+- Reviewed and cleared: flagged journals assessed as reasonable, one line each</cloud:text>
+          </cloud:default>
+        </cloud:param>
+        <cloud:service-reference name="Anthropic_Config"/>
+      </cloud:integration-system>
+    </cloud:in-connector>
+  </cloud:integration>
+  <cloud:deployed-by>nouser@notenant</cloud:deployed-by>
+</cloud:cloud-collection>
